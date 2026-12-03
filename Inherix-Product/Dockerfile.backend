@@ -1,0 +1,53 @@
+# =========================================================
+# INHERIX Backend API — Production Dockerfile
+# =========================================================
+
+# Stage 1: Build
+FROM node:20-alpine AS builder
+
+WORKDIR /app
+
+# Copy dependency manifests
+COPY package*.json ./
+
+# Install dependencies
+RUN npm ci
+
+# Copy source files
+COPY tsconfig.json ./
+COPY backend/ ./backend/
+
+# Build TypeScript backend to dist/
+RUN npm run backend:build
+
+# Stage 2: Production Runtime
+FROM node:20-alpine AS runner
+
+WORKDIR /app
+
+ENV NODE_ENV=production
+ENV PORT=8080
+
+# Create non-root node user
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+
+# Copy package files & install production dependencies only
+COPY package*.json ./
+RUN npm ci --only=production && npm cache clean --force
+
+# Copy compiled JavaScript output
+COPY --from=builder /app/backend/dist ./backend/dist
+COPY --from=builder /app/backend/.env* ./backend/
+
+# Change ownership to non-root user
+RUN chown -R appuser:appgroup /app
+
+USER appuser
+
+EXPOSE 8080
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget --no-verbose --tries=1 --spider http://localhost:8080/api/v1/ready || exit 1
+
+CMD ["node", "backend/dist/main.js"]
