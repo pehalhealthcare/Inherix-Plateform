@@ -1,0 +1,104 @@
+version: '3.8'
+
+services:
+  # ---------------------------------------------------------
+  # 1. PostgreSQL Database Service
+  # ---------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    container_name: inherix-db
+    restart: always
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-inherix_mvp}
+      POSTGRES_USER: ${POSTGRES_USER:-inherix_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-Inherix2026AppDB_Secure!}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-inherix_app} -d ${POSTGRES_DB:-inherix_mvp}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---------------------------------------------------------
+  # 2. INHERIX Node.js Backend API
+  # ---------------------------------------------------------
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: inherix-backend
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 8080
+      API_PREFIX: /api/v1
+      DATABASE_URL: postgresql://${POSTGRES_USER:-inherix_app}:${POSTGRES_PASSWORD:-Inherix2026AppDB_Secure!}@postgres:5432/${POSTGRES_DB:-inherix_mvp}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+      ACCESS_TOKEN_TTL: 15m
+      REFRESH_TOKEN_TTL: 30d
+      S3_BUCKET_NAME: ${S3_BUCKET_NAME}
+      AWS_REGION: ${AWS_REGION:-ap-south-1}
+      AWS_KMS_KEY_ID: ${AWS_KMS_KEY_ID}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-gmail}
+      EMAIL_FROM: ${EMAIL_FROM:-inherixofficial@gmail.com}
+      EMAIL_GMAIL_USER: ${EMAIL_GMAIL_USER}
+      EMAIL_GMAIL_APP_PASSWORD: ${EMAIL_GMAIL_APP_PASSWORD}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN}
+      TWILIO_VERIFY_SERVICE_SID: ${TWILIO_VERIFY_SERVICE_SID}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - vault_storage:/app/backend/_storage
+
+  # ---------------------------------------------------------
+  # 3. INHERIX Next.js Frontend App
+  # ---------------------------------------------------------
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: inherix-frontend
+    restart: always
+    depends_on:
+      - backend
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      API_BASE_URL: http://backend:8080/api/v1
+    ports:
+      - "127.0.0.1:3000:3000"
+
+  # ---------------------------------------------------------
+  # 4. NGINX Reverse Proxy & SSL Termination
+  # ---------------------------------------------------------
+  nginx:
+    image: nginx:alpine
+    container_name: inherix-nginx
+    restart: always
+    depends_on:
+      - frontend
+      - backend
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - certbot_certs:/etc/letsencrypt:ro
+      - certbot_www:/var/www/certbot:ro
+
+volumes:
+  postgres_data:
+  vault_storage:
+  certbot_certs:
+  certbot_www:
