@@ -13,24 +13,16 @@ export class BackendApiError extends Error {
 }
 
 export function getBackendApiBaseUrl() {
-  if (typeof window !== "undefined") {
-    // In browser: always use relative `/api/v1` so requests are same-origin regardless of current domain
-    return "/api/v1";
+  if (typeof window === "undefined" && process.env.API_BASE_URL) {
+    return process.env.API_BASE_URL.replace(/\/+$/, "");
   }
-  // On server: use API_BASE_URL or fallback
-  return (process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL || fallbackBaseUrl).replace(/\/+$/, "");
+  return (process.env.NEXT_PUBLIC_API_BASE_URL ?? fallbackBaseUrl).replace(/\/+$/, "");
 }
 
 export function buildBackendUrl(path: string) {
   const baseUrl = getBackendApiBaseUrl();
-  let cleanPath = path.startsWith("/") ? path : `/${path}`;
-  if (baseUrl.endsWith("/api/v1") && cleanPath.startsWith("/api/v1")) {
-    cleanPath = cleanPath.slice("/api/v1".length);
-  }
-  if (!cleanPath.startsWith("/")) {
-    cleanPath = `/${cleanPath}`;
-  }
-  return `${baseUrl}${cleanPath}`;
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  return `${baseUrl}${normalizedPath}`;
 }
 
 export async function parseBackendJsonResponse<T>(response: Response, fallbackMessage: string) {

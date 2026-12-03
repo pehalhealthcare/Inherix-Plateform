@@ -16,7 +16,6 @@ import {
   FileSpreadsheet,
   Loader2,
   X,
-  Share2,
 } from "lucide-react";
 import mammoth from "mammoth";
 import { formatBytes } from "@/lib/records";
@@ -276,60 +275,6 @@ export function UniversalDocumentViewer({
           <div className="flex items-center gap-1.5 shrink-0 ml-auto sm:ml-0">
             {/* Custom Action (e.g. Upload Real File) */}
             {customAction}
-
-            {/* Share Document */}
-            {activeUrl && typeof navigator !== "undefined" && navigator.share && (
-              <button
-                onClick={async () => {
-                  try {
-                    let shared = false;
-                    // Check if activeUrl is a blob or data URL
-                    if (activeUrl.startsWith("blob:") || activeUrl.startsWith("data:")) {
-                      const response = await fetch(activeUrl);
-                      const blob = await response.blob();
-                      
-                      // For better cross-browser share compatibility, fallback to standard types if needed
-                      let shareMime = blob.type || fileInfo.mime;
-                      if (!shareMime || shareMime.includes("markdown") || shareMime.includes("document")) {
-                         shareMime = "text/plain"; // Safe fallback for text-based files
-                      }
-                      
-                      const file = new File([blob], displayFileName, { type: shareMime });
-                      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                        await navigator.share({
-                          files: [file],
-                          title: displayFileName,
-                          text: `Document: ${displayFileName}`,
-                        });
-                        shared = true;
-                      } else {
-                        alert("Native file sharing is not supported on this device/browser for this file type. Please use the Download button instead.");
-                        return;
-                      }
-                    }
-                    
-                    if (!shared) {
-                      // Fallback to URL sharing if it's a regular HTTPS URL
-                      await navigator.share({
-                        title: displayFileName,
-                        text: `View document: ${displayFileName}`,
-                        url: activeUrl,
-                      });
-                    }
-                  } catch (err: any) {
-                    if (err.name !== "AbortError") {
-                      console.error("Error sharing:", err);
-                      alert("Sharing failed or is not supported on this device.");
-                    }
-                  }
-                }}
-                title="Share file"
-                className="flex h-8 sm:h-9 items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-2.5 sm:px-3 text-[11px] sm:text-[12px] font-semibold text-slate-200 hover:bg-slate-700 hover:text-white transition shrink-0"
-              >
-                <Share2 className="h-3.5 w-3.5" />
-                <span className="hidden md:inline">Share</span>
-              </button>
-            )}
 
             {/* Open in New Tab */}
             {activeUrl && (

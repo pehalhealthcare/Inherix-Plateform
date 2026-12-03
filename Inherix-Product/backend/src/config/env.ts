@@ -90,7 +90,8 @@ export function getMissingProductionSecrets(env: AppEnv) {
   if (!env.S3_BUCKET_NAME) missing.push("S3_BUCKET_NAME");
   if (!env.AWS_REGION) missing.push("AWS_REGION");
   if (!env.AWS_KMS_KEY_ID) missing.push("AWS_KMS_KEY_ID");
-  // Note: AWS_ACCESS_KEY_ID & AWS_SECRET_ACCESS_KEY are optional in production when using EC2 IAM Role (INHERIX-Production-EC2-Role).
+  if (!env.AWS_ACCESS_KEY_ID) missing.push("AWS_ACCESS_KEY_ID");
+  if (!env.AWS_SECRET_ACCESS_KEY) missing.push("AWS_SECRET_ACCESS_KEY");
   if (!env.FRONTEND_ORIGIN) missing.push("FRONTEND_ORIGIN");
   if (!env.EMAIL_PROVIDER) missing.push("EMAIL_PROVIDER");
   if (env.EMAIL_PROVIDER !== "development" && env.EMAIL_PROVIDER !== "gmail" && !env.EMAIL_FROM) missing.push("EMAIL_FROM");

@@ -16,7 +16,6 @@ import { handleReleaseRequest, type ReleaseDependencies } from "../modules/relea
 import { handleTriggerRequest, type TriggerDependencies } from "../modules/trigger/trigger.routes.js";
 import { handleRbacRequest, type RbacDependencies } from "../modules/rbac/rbac.routes.js";
 import { handleVaultRequest, type VaultDependencies } from "../modules/vault/vault.routes.js";
-import { handleSubscriptionRequest, type SubscriptionDependencies } from "../modules/subscription/subscription.routes.js";
 import {
   buildErrorResponse,
   buildSuccessResponse,
@@ -65,7 +64,6 @@ export type BackendDependencies = {
   rbac?: RbacDependencies;
   trigger?: TriggerDependencies;
   vault?: VaultDependencies;
-  subscription?: SubscriptionDependencies;
 };
 
 export async function handleRequest(
@@ -354,8 +352,6 @@ export async function handleRequest(
     routePath === "/notifications" ||
     routePath.startsWith("/notifications/") ||
     routePath === "/governance" ||
-    routePath === "/admin/users" ||
-    routePath.startsWith("/admin/users/") ||
     routePath === "/admin/admins" ||
     routePath.startsWith("/admin/admins/") ||
     routePath === "/admin/officers" ||
@@ -381,11 +377,6 @@ export async function handleRequest(
 
   if (routePath === "/nominees" || routePath.startsWith("/nominees/")) {
     await handleNomineeRequest(request, response, context, routePath, dependencies?.nominee);
-    return;
-  }
-
-  if (routePath.startsWith("/subscription")) {
-    await handleSubscriptionRequest(request, response, context, dependencies?.subscription!, routePath);
     return;
   }
 

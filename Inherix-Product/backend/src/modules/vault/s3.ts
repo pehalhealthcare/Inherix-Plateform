@@ -1,4 +1,3 @@
-import { execSync } from "node:child_process";
 import { createHmac, randomUUID } from "node:crypto";
 
 import type { AppEnv } from "../../config/env.js";
@@ -62,25 +61,21 @@ function canonicalizeQuery(params: URLSearchParams) {
     .join("&");
 }
 
-function hmac(key: Buffer | string, value: string): string {
-  return createHmac("sha256", key).update(value, "utf8").digest("hex");
+function hmac(key: Buffer | string, value: string, digest?: "hex"): string;
+function hmac(key: Buffer | string, value: string, digest: "buffer"): Buffer;
+function hmac(key: Buffer | string, value: string, digest: "hex" | "buffer" = "hex"): string | Buffer {
+  const result = createHmac("sha256", key).update(value, "utf8").digest();
+  return digest === "hex" ? result.toString("hex") : result;
 }
 
-function hmacRaw(key: Buffer | string, value: string): Buffer {
-  return createHmac("sha256", key).update(value, "utf8").digest();
-}
-
-function deriveSigningKey(secretAccessKey: string, dateStamp: string, region: string): Buffer {
-  const kDate = hmacRaw(`AWS4${secretAccessKey}`, dateStamp);
-  const kRegion = hmacRaw(kDate, region);
-  const kService = hmacRaw(kRegion, "s3");
-  return hmacRaw(kService, "aws4_request");
+function deriveSigningKey(secretAccessKey: string, dateStamp: string, region: string) {
+  const kDate = hmac(`AWS4${secretAccessKey}`, dateStamp, "buffer");
+  const kRegion = hmac(kDate, region, "buffer");
+  const kService = hmac(kRegion, "s3", "buffer");
+  return hmac(kService, "aws4_request", "buffer");
 }
 
 function buildHost(bucket: string, region: string) {
-  if (region === "us-east-1") {
-    return `${bucket}.s3.amazonaws.com`;
-  }
   return `${bucket}.s3.${region}.amazonaws.com`;
 }
 
@@ -92,74 +87,16 @@ function buildResponseContentDisposition(fileName: string | null, disposition: "
   return `${disposition}; filename="${fileName.replaceAll("\"", "")}"`;
 }
 
-let cachedImdsCredentials: { accessKeyId: string; secretAccessKey: string; sessionToken: string | null; expiresAt: number } | null = null;
-
-function fetchImdsCredentialsSync(): S3Credentials | null {
-  if (cachedImdsCredentials && cachedImdsCredentials.expiresAt > Date.now() + 60_000) {
-    return cachedImdsCredentials;
-  }
-
-  try {
-    let token = "";
-    try {
-      token = execSync(
-        'curl -s -X PUT "http://169.254.169.254/latest/api/token" -H "x-aws-ec2-metadata-token-ttl-seconds: 21600" --connect-timeout 2',
-        { encoding: "utf8", timeout: 2500 }
-      ).trim();
-    } catch {
-      // IMDSv1 fallback
-    }
-
-    const tokenHeader = token ? `-H "x-aws-ec2-metadata-token: ${token}"` : "";
-    const roleName = execSync(
-      `curl -s ${tokenHeader} "http://169.254.169.254/latest/meta-data/iam/security-credentials/" --connect-timeout 2`,
-      { encoding: "utf8", timeout: 2500 }
-    ).trim();
-
-    if (!roleName) return null;
-
-    const credsJson = execSync(
-      `curl -s ${tokenHeader} "http://169.254.169.254/latest/meta-data/iam/security-credentials/${roleName}" --connect-timeout 2`,
-      { encoding: "utf8", timeout: 2500 }
-    ).trim();
-
-    const creds = JSON.parse(credsJson);
-
-    if (creds.AccessKeyId && creds.SecretAccessKey) {
-      cachedImdsCredentials = {
-        accessKeyId: creds.AccessKeyId,
-        secretAccessKey: creds.SecretAccessKey,
-        sessionToken: creds.Token || null,
-        expiresAt: creds.Expiration ? new Date(creds.Expiration).getTime() : Date.now() + 3600_000,
-      };
-      return cachedImdsCredentials;
-    }
-  } catch {
-    // Return null if not running on EC2 or IMDS unavailable
-  }
-
-  return null;
-}
-
 export function getS3Credentials(env: AppEnv, overrides?: Partial<S3Credentials>) {
-  let accessKeyId = overrides?.accessKeyId ?? env.AWS_ACCESS_KEY_ID ?? "";
-  let secretAccessKey = overrides?.secretAccessKey ?? env.AWS_SECRET_ACCESS_KEY ?? "";
-  let sessionToken = overrides?.sessionToken ?? env.AWS_SESSION_TOKEN ?? null;
-
-  if (!accessKeyId || !secretAccessKey) {
-    const imds = fetchImdsCredentialsSync();
-    if (imds) {
-      accessKeyId = imds.accessKeyId;
-      secretAccessKey = imds.secretAccessKey;
-      sessionToken = imds.sessionToken ?? null;
-    }
-  }
+  const accessKeyId = overrides?.accessKeyId ?? env.AWS_ACCESS_KEY_ID ?? "";
+  const secretAccessKey = overrides?.secretAccessKey ?? env.AWS_SECRET_ACCESS_KEY ?? "";
+  const sessionToken = overrides?.sessionToken ?? env.AWS_SESSION_TOKEN ?? null;
 
   if (!accessKeyId || !secretAccessKey) {
     throw new HttpError(
       503,
       "S3_CREDENTIALS_REQUIRED",
-      "AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY or an EC2 IAM Role are required to generate signed S3 URLs."
+      "AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY are required to generate signed S3 URLs."
     );
   }
 

@@ -344,7 +344,7 @@ export default function CreateVaultProfilePage() {
                       className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#163B8C] py-3 text-[14px] font-bold text-white transition hover:bg-[#0F2B6B] disabled:opacity-60 shadow-sm"
                     >
                       <Plus className="h-4 w-4" />
-                      {creating ? "Creating Vault..." : "Create Vault Container"}
+                      {creating ? "Creating Vault..." : "+ Create Vault Container"}
                     </button>
                   </div>
                 </form>

@@ -208,12 +208,6 @@ type AdminDashboardSnapshot = {
     securityAlerts: number;
     activeSessions: number;
     unreadNotifications: number;
-    totalUsers: number;
-    totalCustomers: number;
-    totalNominees: number;
-    totalVaults: number;
-    documentsStored: number;
-    activeNominees: number;
   };
   health: GovernanceHealthItem[];
   alerts: string[];
@@ -1244,14 +1238,13 @@ export function createObservabilityService(
     assertPermission(permissions, "ADMIN_VIEW_TRIGGER_QUEUE", "You are not allowed to view the admin dashboard.");
 
     const readiness = getReadinessPayload(env);
-    const [pendingTriggers, requestedTriggers, releases, auditLogs, securityEvents, notifications, realtimeStats] = await Promise.all([
+    const [pendingTriggers, requestedTriggers, releases, auditLogs, securityEvents, notifications] = await Promise.all([
       store.listPendingTriggerRequests(8),
       store.listRequestsForAdmin?.({}) ?? Promise.resolve([]),
       store.listReleasesForAdmin?.() ?? Promise.resolve([]),
       store.listAuditLogs({ userId: null, limit: 25 }),
       store.listSecurityEvents({ userId: null, limit: 25 }),
       store.listNotifications({ userId: principal.user.id, limit: 10 }),
-      store.getRealtimeAdminStats(),
     ]);
 
     const approvedTriggers = requestedTriggers.filter((item) => item.status === "APPROVED").length;
@@ -1306,12 +1299,6 @@ export function createObservabilityService(
         securityAlerts: resolvedSecurityAlerts.length,
         activeSessions: await store.countSessions(null, true),
         unreadNotifications: notifications.filter((item) => !item.readAt).length,
-        totalUsers: realtimeStats.totalUsers,
-        totalCustomers: realtimeStats.totalCustomers,
-        totalNominees: realtimeStats.totalNominees,
-        totalVaults: realtimeStats.totalVaults,
-        documentsStored: realtimeStats.documentsStored,
-        activeNominees: realtimeStats.activeNominees,
       },
       health,
       alerts,
@@ -2162,140 +2149,6 @@ export function createObservabilityService(
         dashboard: snapshot,
         complianceReports: makeComplianceReports(),
       };
-    },
-    async listAllPlatformUsers(
-      principal: ObservabilityPrincipal,
-      filters?: { role?: string | null; status?: string | null; search?: string | null }
-    ) {
-      const permissions = await getPermissions(principal.user.id);
-      assertRole(principal.user.role, ["ADMIN", "SUPER_ADMIN"], "Only administrators can view user management.");
-      assertAnyPermission(
-        permissions,
-        ["ADMIN_MANAGE_USERS_LIMITED", "SUPER_ADMIN_MANAGE_ADMINS", "SUPER_ADMIN_MANAGE_SYSTEM_SETTINGS"],
-        "You are not allowed to view users."
-      );
-
-      const users = await store.listAllPlatformUsers(filters);
-      return { users };
-    },
-    async updatePlatformUserStatus(
-      principal: ObservabilityPrincipal,
-      userId: string,
-      status: "ACTIVE" | "INACTIVE" | "SUSPENDED" | "DECEASED",
-      context?: AuthRequestContext
-    ) {
-      const permissions = await getPermissions(principal.user.id);
-      assertRole(principal.user.role, ["ADMIN", "SUPER_ADMIN"], "Only administrators can update user status.");
-      assertAnyPermission(
-        permissions,
-        ["ADMIN_MANAGE_USERS_LIMITED", "SUPER_ADMIN_MANAGE_ADMINS"],
-        "You are not allowed to update user status."
-      );
-
-      const target = await store.findUserById(userId);
-      if (!target) {
-        throw new HttpError(404, "USER_NOT_FOUND", "User not found.");
-      }
-
-      if (target.role === "SUPER_ADMIN" && principal.user.role !== "SUPER_ADMIN") {
-        throw new HttpError(403, "FORBIDDEN", "Only Super Admins can modify Super Admin accounts.");
-      }
-
-      const updated = await store.updatePlatformUserStatus(userId, status);
-      if (!updated) {
-        throw new HttpError(500, "UPDATE_FAILED", "Failed to update user status.");
-      }
-
-      await store.insertAuditLog({
-        userId: principal.user.id,
-        role: principal.user.role,
-        action: "USER_STATUS_UPDATED",
-        moduleName: "observability",
-        entityType: "user",
-        entityId: userId,
-        oldValue: { status: target.status },
-        newValue: { status },
-        ipAddress: context?.ipAddress ?? null,
-        deviceInfo: context?.deviceInfo ?? null,
-      });
-
-      return { success: true, userId, status };
-    },
-    async triggerPlatformUserPasswordReset(
-      principal: ObservabilityPrincipal,
-      userId: string,
-      context?: AuthRequestContext
-    ) {
-      const permissions = await getPermissions(principal.user.id);
-      assertRole(principal.user.role, ["ADMIN", "SUPER_ADMIN"], "Only administrators can trigger password resets.");
-      assertAnyPermission(
-        permissions,
-        ["ADMIN_MANAGE_USERS_LIMITED", "SUPER_ADMIN_MANAGE_ADMINS"],
-        "You are not allowed to trigger password resets."
-      );
-
-      const target = await store.findUserById(userId);
-      if (!target) {
-        throw new HttpError(404, "USER_NOT_FOUND", "User not found.");
-      }
-
-      const updated = await store.triggerPlatformUserPasswordReset(userId);
-      if (!updated) {
-        throw new HttpError(500, "RESET_TRIGGER_FAILED", "Failed to trigger password reset.");
-      }
-
-      await store.insertAuditLog({
-        userId: principal.user.id,
-        role: principal.user.role,
-        action: "USER_PASSWORD_RESET_TRIGGERED",
-        moduleName: "observability",
-        entityType: "user",
-        entityId: userId,
-        oldValue: null,
-        newValue: { mustResetPassword: true },
-        ipAddress: context?.ipAddress ?? null,
-        deviceInfo: context?.deviceInfo ?? null,
-      });
-
-      return { success: true, message: `Password reset triggered for ${target.email}. User must set a new password upon next sign in.` };
-    },
-    async deletePlatformUserAccount(
-      principal: ObservabilityPrincipal,
-      userId: string,
-      context?: AuthRequestContext
-    ) {
-      const permissions = await getPermissions(principal.user.id);
-      assertRole(principal.user.role, ["SUPER_ADMIN"], "Only Super Admins can delete user accounts.");
-      assertPermission(permissions, "SUPER_ADMIN_MANAGE_ADMINS", "You are not allowed to delete user accounts.");
-
-      const target = await store.findUserById(userId);
-      if (!target) {
-        throw new HttpError(404, "USER_NOT_FOUND", "User not found.");
-      }
-
-      if (target.id === principal.user.id) {
-        throw new HttpError(400, "CANNOT_DELETE_SELF", "You cannot delete your own account.");
-      }
-
-      const deleted = await store.deletePlatformUser(userId);
-      if (!deleted) {
-        throw new HttpError(500, "DELETE_FAILED", "Failed to delete user account.");
-      }
-
-      await store.insertAuditLog({
-        userId: principal.user.id,
-        role: principal.user.role,
-        action: "USER_ACCOUNT_DELETED",
-        moduleName: "observability",
-        entityType: "user",
-        entityId: userId,
-        oldValue: { fullName: target.fullName, email: target.email, role: target.role },
-        newValue: null,
-        ipAddress: context?.ipAddress ?? null,
-        deviceInfo: context?.deviceInfo ?? null,
-      });
-
-      return { success: true, message: `User account ${target.email} deleted.` };
     },
   };
 }

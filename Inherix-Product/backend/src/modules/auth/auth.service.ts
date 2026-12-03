@@ -116,8 +116,11 @@ function requireAuthSecrets(env: AppEnv) {
   }
 }
 
-function requiresPrivilegedMfa(_user: UserRecord, env: AppEnv) {
-  return env.NODE_ENV !== "development";
+function requiresPrivilegedMfa(_user: UserRecord) {
+  // MFA is required for ALL roles — every login must be verified via email OTP.
+  // Customers and nominees use email OTP by default; privileged roles additionally
+  // have mobile verification gating before this point.
+  return true;
 }
 
 
@@ -856,7 +859,7 @@ export function createAuthService(
       };
     }
 
-    if (requiresPrivilegedMfa(user, env)) {
+    if (requiresPrivilegedMfa(user)) {
       let mfaChallengeCode: string | null = null;
 
       try {
@@ -1010,7 +1013,7 @@ export function createAuthService(
     }
 
     const invitationNextPath = buildInvitationAcceptPath(input.invitationToken);
-    if (!user || user.status !== "ACTIVE" || !requiresPrivilegedMfa(user, env)) {
+    if (!user || user.status !== "ACTIVE" || !requiresPrivilegedMfa(user)) {
       return {
         statusCode: 403,
         body: buildErrorEnvelope("This account cannot complete privileged sign-in.", "ACCOUNT_DISABLED", context.requestId),
@@ -1303,17 +1306,7 @@ export function createAuthService(
     // Require mobile OTP for force-reset if the user has a mobile number
     if (user.mobile) {
       const mobileOtp = (input.mobileOtp ?? "").trim();
-      let otpVerified = Boolean(user.isMobileVerified);
-
-      if (!otpVerified && mobileOtp) {
-        const smsCheck = await smsService.verifySmsOtp(user.mobile, mobileOtp);
-        if (smsCheck.success) {
-          otpVerified = true;
-          await store.updateUser(user.id, { isMobileVerified: true });
-        }
-      }
-
-      if (!otpVerified && !mobileOtp) {
+      if (!mobileOtp) {
         return {
           statusCode: 400,
           body: buildErrorEnvelope(
@@ -1324,7 +1317,8 @@ export function createAuthService(
         };
       }
 
-      if (!otpVerified) {
+      const smsCheck = await smsService.verifySmsOtp(user.mobile, mobileOtp);
+      if (!smsCheck.success) {
         await logAuthEvent(store, {
           userId: user.id,
           role: user.role,
@@ -1736,17 +1730,7 @@ export function createAuthService(
     // Validate mobile OTP if the user has a mobile number and an OTP was provided
     if (user.mobile) {
       const mobileOtp = (input.mobileOtp ?? "").trim();
-      let otpVerified = Boolean(user.isMobileVerified);
-
-      if (!otpVerified && mobileOtp) {
-        const smsCheck = await smsService.verifySmsOtp(user.mobile, mobileOtp);
-        if (smsCheck.success) {
-          otpVerified = true;
-          await store.updateUser(user.id, { isMobileVerified: true });
-        }
-      }
-
-      if (!otpVerified && !mobileOtp) {
+      if (!mobileOtp) {
         return {
           statusCode: 400,
           body: buildErrorEnvelope(
@@ -1757,7 +1741,8 @@ export function createAuthService(
         };
       }
 
-      if (!otpVerified) {
+      const smsCheck = await smsService.verifySmsOtp(user.mobile, mobileOtp);
+      if (!smsCheck.success) {
         await logAuthEvent(store, {
           userId: user.id,
           role: user.role,
@@ -1835,7 +1820,7 @@ export function createAuthService(
     return {
       statusCode: 200,
       body: buildAuthEnvelope(
-        `Verification code dispatched via ${channel === "SMS" ? "Mobile SMS" : "Email"}.`,
+        `Verification code dispatched via ${channel === "SMS" ? "Mobile SMS (Twilio)" : "Email (AWS SES)"}.`,
         {
           channel,
           email: user.email,

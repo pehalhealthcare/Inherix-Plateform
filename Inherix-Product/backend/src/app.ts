@@ -13,14 +13,6 @@ function isAllowedOrigin(origin: string | null, env: AppEnv) {
     return false;
   }
 
-  // Support comma-separated or wildcard FRONTEND_ORIGIN
-  if (env.FRONTEND_ORIGIN) {
-    const configuredOrigins = env.FRONTEND_ORIGIN.split(",").map((o) => o.trim());
-    if (configuredOrigins.includes(origin) || configuredOrigins.includes("*")) {
-      return true;
-    }
-  }
-
   const localOrigins = new Set([
     "http://localhost:3000",
     "http://127.0.0.1:3000",
@@ -28,28 +20,11 @@ function isAllowedOrigin(origin: string | null, env: AppEnv) {
     "http://127.0.0.1:3001",
   ]);
 
-  if (localOrigins.has(origin)) {
+  if (env.FRONTEND_ORIGIN && origin === env.FRONTEND_ORIGIN) {
     return true;
   }
 
-  try {
-    const parsed = new URL(origin);
-    const host = parsed.hostname.toLowerCase();
-    if (
-      host === "localhost" ||
-      host === "127.0.0.1" ||
-      host.endsWith(".inherix.net") ||
-      host === "inherix.net" ||
-      host.endsWith(".ott-tube.in") ||
-      host === "ott-tube.in"
-    ) {
-      return true;
-    }
-  } catch {
-    // Ignore invalid URL format
-  }
-
-  return false;
+  return localOrigins.has(origin);
 }
 
 function applySecurityHeaders(response: ServerResponse, env: AppEnv) {

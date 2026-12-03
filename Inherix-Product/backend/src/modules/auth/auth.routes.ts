@@ -31,40 +31,24 @@ function createContext(request: IncomingMessage, requestId: string) {
   };
 }
 
-function resolveCookieDomain(env: AppEnv, request?: IncomingMessage) {
-  if (!env.AUTH_COOKIE_DOMAIN) return "";
-  if (request) {
-    const host = (request.headers.host || "").split(":")[0].toLowerCase();
-    const origin = (request.headers.origin || "").toLowerCase();
-    // If request host or origin is not inherix.net, do not set domain attribute so browser uses host-only cookie
-    if (host && !host.endsWith("inherix.net")) return "";
-    if (origin && !origin.includes("inherix.net")) return "";
-  }
-  return `; Domain=${env.AUTH_COOKIE_DOMAIN}`;
+export function serializeRefreshCookie(refreshToken: string, env: AppEnv) {
+  return `${env.AUTH_COOKIE_NAME}=${encodeURIComponent(refreshToken)}; Path=/; HttpOnly; SameSite=${env.AUTH_COOKIE_SAME_SITE}${env.AUTH_COOKIE_SECURE ? "; Secure" : ""}${env.AUTH_COOKIE_DOMAIN ? `; Domain=${env.AUTH_COOKIE_DOMAIN}` : ""}`;
 }
 
-export function serializeRefreshCookie(refreshToken: string, env: AppEnv, request?: IncomingMessage) {
-  const domainPart = resolveCookieDomain(env, request);
-  return `${env.AUTH_COOKIE_NAME}=${encodeURIComponent(refreshToken)}; Path=/; HttpOnly; SameSite=${env.AUTH_COOKIE_SAME_SITE}${env.AUTH_COOKIE_SECURE ? "; Secure" : ""}${domainPart}`;
+export function serializeBrowserSessionCookie(env: AppEnv) {
+  return `${browserSessionCookieName}=1; Path=/; HttpOnly; SameSite=${env.AUTH_COOKIE_SAME_SITE}${env.AUTH_COOKIE_SECURE ? "; Secure" : ""}${env.AUTH_COOKIE_DOMAIN ? `; Domain=${env.AUTH_COOKIE_DOMAIN}` : ""}`;
 }
 
-export function serializeBrowserSessionCookie(env: AppEnv, request?: IncomingMessage) {
-  const domainPart = resolveCookieDomain(env, request);
-  return `${browserSessionCookieName}=1; Path=/; HttpOnly; SameSite=${env.AUTH_COOKIE_SAME_SITE}${env.AUTH_COOKIE_SECURE ? "; Secure" : ""}${domainPart}`;
-}
-
-function serializeClearRefreshCookie(env: AppEnv, request?: IncomingMessage): string[] {
-  const domainPart = resolveCookieDomain(env, request);
-  const expiredBase = `${env.AUTH_COOKIE_NAME}=; Path=/; HttpOnly; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=${env.AUTH_COOKIE_SAME_SITE}${domainPart}`;
+function serializeClearRefreshCookie(env: AppEnv): string[] {
+  const expiredBase = `${env.AUTH_COOKIE_NAME}=; Path=/; HttpOnly; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=${env.AUTH_COOKIE_SAME_SITE}${env.AUTH_COOKIE_DOMAIN ? `; Domain=${env.AUTH_COOKIE_DOMAIN}` : ""}`;
   return [
     expiredBase,
     `${expiredBase}; Secure`,
   ];
 }
 
-function serializeClearBrowserSessionCookie(env: AppEnv, request?: IncomingMessage): string[] {
-  const domainPart = resolveCookieDomain(env, request);
-  const expiredBase = `${browserSessionCookieName}=; Path=/; HttpOnly; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=${env.AUTH_COOKIE_SAME_SITE}${domainPart}`;
+function serializeClearBrowserSessionCookie(env: AppEnv): string[] {
+  const expiredBase = `${browserSessionCookieName}=; Path=/; HttpOnly; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=${env.AUTH_COOKIE_SAME_SITE}${env.AUTH_COOKIE_DOMAIN ? `; Domain=${env.AUTH_COOKIE_DOMAIN}` : ""}`;
   return [
     expiredBase,
     `${expiredBase}; Secure`,
@@ -148,7 +132,7 @@ export async function handleAuthRequest(
     );
 
     if (result.refreshToken) {
-      response.setHeader("Set-Cookie", [serializeRefreshCookie(result.refreshToken, context.env, request), serializeBrowserSessionCookie(context.env, request)]);
+      response.setHeader("Set-Cookie", [serializeRefreshCookie(result.refreshToken, context.env), serializeBrowserSessionCookie(context.env)]);
     }
 
     writeJson(response, result.statusCode, result.body);
@@ -182,7 +166,7 @@ export async function handleAuthRequest(
     );
 
     if (result.refreshToken) {
-      response.setHeader("Set-Cookie", [serializeRefreshCookie(result.refreshToken, context.env, request), serializeBrowserSessionCookie(context.env, request)]);
+      response.setHeader("Set-Cookie", [serializeRefreshCookie(result.refreshToken, context.env), serializeBrowserSessionCookie(context.env)]);
     }
 
     writeJson(response, result.statusCode, result.body);
@@ -220,7 +204,7 @@ export async function handleAuthRequest(
     const result = await auth.refresh(request, requestContext);
 
     if (result.refreshToken) {
-      response.setHeader("Set-Cookie", [serializeRefreshCookie(result.refreshToken, context.env, request), serializeBrowserSessionCookie(context.env, request)]);
+      response.setHeader("Set-Cookie", [serializeRefreshCookie(result.refreshToken, context.env), serializeBrowserSessionCookie(context.env)]);
     }
 
     writeJson(response, result.statusCode, result.body);
@@ -230,7 +214,7 @@ export async function handleAuthRequest(
   if (request.method === "POST" && routePath === "/auth/logout") {
     const result = await auth.logout(request, requestContext);
     if (result.clearRefreshCookie) {
-      response.setHeader("Set-Cookie", [...serializeClearRefreshCookie(context.env, request), ...serializeClearBrowserSessionCookie(context.env, request)]);
+      response.setHeader("Set-Cookie", [...serializeClearRefreshCookie(context.env), ...serializeClearBrowserSessionCookie(context.env)]);
     }
     writeJson(response, result.statusCode, result.body);
     return;

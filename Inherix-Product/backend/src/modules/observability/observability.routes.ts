@@ -316,45 +316,6 @@ export async function handleObservabilityRequest(
     return;
   }
 
-  if (request.method === "GET" && routePath === "/admin/users") {
-    const roleParam = url.searchParams.get("role");
-    const statusParam = url.searchParams.get("status");
-    const searchParam = url.searchParams.get("search");
-
-    const payload = await service.listAllPlatformUsers(principal, {
-      role: roleParam,
-      status: statusParam,
-      search: searchParam,
-    });
-    writeJson(response, 200, buildSuccessResponse("Platform users retrieved.", payload, context.requestId));
-    return;
-  }
-
-  if (request.method === "PATCH" && routePath.startsWith("/admin/users/") && routePath.endsWith("/status")) {
-    const userId = routePath.slice("/admin/users/".length, -"/status".length);
-    const body = await readJsonBody(request, context.env.REQUEST_BODY_LIMIT);
-    const payload = body as Record<string, unknown>;
-    const status = String(payload.status ?? "ACTIVE") as "ACTIVE" | "INACTIVE" | "SUSPENDED" | "DECEASED";
-
-    const result = await service.updatePlatformUserStatus(principal, userId, status, requestContext);
-    writeJson(response, 200, buildSuccessResponse("User status updated.", result, context.requestId));
-    return;
-  }
-
-  if (request.method === "POST" && routePath.startsWith("/admin/users/") && routePath.endsWith("/reset-password")) {
-    const userId = routePath.slice("/admin/users/".length, -"/reset-password".length);
-    const result = await service.triggerPlatformUserPasswordReset(principal, userId, requestContext);
-    writeJson(response, 200, buildSuccessResponse("Password reset triggered.", result, context.requestId));
-    return;
-  }
-
-  if (request.method === "DELETE" && routePath.startsWith("/admin/users/")) {
-    const userId = routePath.slice("/admin/users/".length);
-    const result = await service.deletePlatformUserAccount(principal, userId, requestContext);
-    writeJson(response, 200, buildSuccessResponse("User account deleted.", result, context.requestId));
-    return;
-  }
-
   if (request.method === "GET" && routePath === "/admin/admins") {
     const payload = await service.listAdminAccounts(principal);
     writeJson(response, 200, buildSuccessResponse("Admin accounts retrieved.", payload, context.requestId));

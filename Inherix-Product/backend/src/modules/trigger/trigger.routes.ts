@@ -279,11 +279,6 @@ export async function handleTriggerRequest(
       throw new HttpError(404, "NOT_FOUND", "Route not found.");
     }
 
-    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-    if (!uuidRegex.test(requestId) || !uuidRegex.test(proofId)) {
-      throw new HttpError(400, "BAD_REQUEST", "Invalid ID format.");
-    }
-
     context.logger.debug("Trigger proof download requested", {
       userId: principal.user.id,
       role: principal.user.role,
@@ -300,10 +295,6 @@ export async function handleTriggerRequest(
     const requestId = routePath.slice("/trigger-requests/".length, -"/submit".length);
     if (!requestId) {
       throw new HttpError(404, "NOT_FOUND", "Route not found.");
-    }
-    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-    if (!uuidRegex.test(requestId)) {
-      throw new HttpError(400, "BAD_REQUEST", "Invalid ID format.");
     }
 
     const requestRecord = await service.submitTriggerRequest(principal, requestId, requestContext);

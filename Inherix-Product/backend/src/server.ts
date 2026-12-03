@@ -6,7 +6,6 @@ import type { BackendDependencies } from "./routes/index.js";
 import { createRequestListener } from "./app.js";
 import { getPool } from "./db/pool.js";
 import { runBackendMigrations } from "./db/migrate.js";
-import { startSubscriptionCronJob } from "./jobs/subscription.cron.js";
 
 export function createBackendServer(env: AppEnv, logger: Logger, dependencies?: BackendDependencies) {
   const server = http.createServer(createRequestListener(env, logger, dependencies));
@@ -35,9 +34,6 @@ export async function startBackendServer(env: AppEnv = loadAppEnv(), dependencie
     environment: env.NODE_ENV,
     apiPrefix: env.API_PREFIX,
   });
-
-  // Start cron jobs
-  startSubscriptionCronJob(env, logger);
 
   return { server, logger };
 }

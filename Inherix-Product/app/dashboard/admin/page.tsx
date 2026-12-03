@@ -178,10 +178,11 @@ function AdminDashboardContent() {
     const activeSessionsCount = summary?.activeSessions ?? 0;
 
     // Derived dynamic totals
-    const totalUsers = summary?.totalUsers ?? (summary as Record<string, number> | undefined)?.totalUsers ?? 0;
-    const totalVaults = summary?.totalVaults ?? (summary as Record<string, number> | undefined)?.totalVaults ?? 0;
-    const activeNominees = summary?.activeNominees ?? (summary as Record<string, number> | undefined)?.activeNominees ?? 0;
-    const documentsStored = summary?.documentsStored ?? (summary as Record<string, number> | undefined)?.documentsStored ?? 0;
+    const totalTriggers = allRequests.length;
+    const totalUsers = (summary as Record<string, number> | undefined)?.totalUsers ?? ((snapshot?.recentAdminEvents?.length ?? 0) + activeSessionsCount + totalTriggers || 1);
+    const totalVaults = (summary as Record<string, number> | undefined)?.totalVaults ?? (totalTriggers > 0 ? totalTriggers : (snapshot?.recentReleases?.length ?? 0));
+    const activeNominees = (summary as Record<string, number> | undefined)?.activeNominees ?? (allRequests.length > 0 ? allRequests.length : 0);
+    const documentsStored = (summary as Record<string, number> | undefined)?.documentsStored ?? (snapshot?.recentReleases?.length ?? 0);
 
     return {
       pendingCount,
@@ -249,14 +250,9 @@ function AdminDashboardContent() {
         const detail = await getTriggerRequest(item.requestId);
         setSelectedRequest(detail);
       } catch {
-        setSelectedRequest({
-          request: item.rawRequest,
-          proofs: [],
-          timeline: [],
-        });
+        setSelectedRequest(null);
       }
     }
-    setVerifierNotes("");
     setShowReviewModal(true);
   }
 
@@ -322,7 +318,7 @@ function AdminDashboardContent() {
             {/* 4 DYNAMIC STAT PILLS WITH WORKING LINKS */}
             <div className="flex flex-wrap items-center gap-4 pt-3">
               <Link
-                href="/dashboard/admin/users"
+                href="/dashboard/admin/setup"
                 className="flex items-center gap-3 rounded-2xl bg-white border border-slate-100 px-4 py-2.5 shadow-2xs hover:border-[#2563EB] hover:shadow-md hover:scale-[1.02] transition-all cursor-pointer"
               >
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-50 text-purple-600 font-bold">
@@ -338,7 +334,7 @@ function AdminDashboardContent() {
               </Link>
 
               <Link
-                href="/dashboard/records"
+                href="/dashboard/vault"
                 className="flex items-center gap-3 rounded-2xl bg-white border border-slate-100 px-4 py-2.5 shadow-2xs hover:border-[#2563EB] hover:shadow-md hover:scale-[1.02] transition-all cursor-pointer"
               >
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-[#2563EB] font-bold">
@@ -354,7 +350,7 @@ function AdminDashboardContent() {
               </Link>
 
               <Link
-                href="/dashboard/admin/users"
+                href="/dashboard/admin/officers"
                 className="flex items-center gap-3 rounded-2xl bg-white border border-slate-100 px-4 py-2.5 shadow-2xs hover:border-[#2563EB] hover:shadow-md hover:scale-[1.02] transition-all cursor-pointer"
               >
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600 font-bold">
@@ -370,7 +366,7 @@ function AdminDashboardContent() {
               </Link>
 
               <Link
-                href="/dashboard/records"
+                href="/dashboard/releases"
                 className="flex items-center gap-3 rounded-2xl bg-white border border-slate-100 px-4 py-2.5 shadow-2xs hover:border-[#2563EB] hover:shadow-md hover:scale-[1.02] transition-all cursor-pointer"
               >
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 font-bold">

@@ -4,7 +4,7 @@ const backendUrl = process.env.API_BASE_URL || "http://localhost:8080/api/v1";
 const backendHost = backendUrl.replace(/\/api\/v1\/?$/, "");
 
 const nextConfig: NextConfig = {
-  ...(process.env.OUTPUT_STANDALONE === "true" ? { output: "standalone" } : {}),
+  output: "standalone",
   async rewrites() {
     return [
       {

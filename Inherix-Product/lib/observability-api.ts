@@ -131,12 +131,6 @@ export type AdminDashboardPayload = {
     securityAlerts: number;
     activeSessions: number;
     unreadNotifications: number;
-    totalUsers?: number;
-    totalCustomers?: number;
-    totalNominees?: number;
-    totalVaults?: number;
-    documentsStored?: number;
-    activeNominees?: number;
   };
   health: Array<{
     label: string;
@@ -638,79 +632,3 @@ export async function downloadAuditLogsExport(params?: { action?: string; module
 
   return response.text();
 }
-
-export type NomineeRelationItem = {
-  id: string;
-  nomineeUserId: string | null;
-  fullName: string;
-  email: string | null;
-  mobile: string | null;
-  relationship: string;
-  status: string;
-  verificationStatus: string;
-  invitedAt: string;
-  acceptedAt: string | null;
-};
-
-export type PlatformUserItem = {
-  id: string;
-  fullName: string;
-  email: string;
-  mobile: string | null;
-  role: "CUSTOMER" | "NOMINEE" | "VERIFICATION_OFFICER" | "ADMIN" | "SUPER_ADMIN";
-  status: "ACTIVE" | "INACTIVE" | "SUSPENDED" | "DECEASED";
-  isEmailVerified: boolean;
-  isMobileVerified: boolean;
-  mfaEnabled: boolean;
-  mustResetPassword: boolean;
-  lastLoginAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-  vaultsCount: number;
-  documentsCount: number;
-  activeSessionCount: number;
-  nominees: NomineeRelationItem[];
-  invitedBy?: {
-    id: string;
-    fullName: string;
-    email: string;
-    mobile: string | null;
-  } | null;
-};
-
-export async function listAllPlatformUsers(params?: {
-  role?: string | null;
-  status?: string | null;
-  search?: string | null;
-}) {
-  const query = new URLSearchParams();
-  if (params?.role && params.role !== "ALL") query.set("role", params.role);
-  if (params?.status && params.status !== "ALL") query.set("status", params.status);
-  if (params?.search && params.search.trim()) query.set("search", params.search.trim());
-
-  const response = await backendJsonFetch(`/admin/users${query.toString() ? `?${query.toString()}` : ""}`);
-  return readBackend<{ users: PlatformUserItem[] }>(response, "Unable to load platform users.");
-}
-
-export async function updatePlatformUserStatus(userId: string, status: "ACTIVE" | "INACTIVE" | "SUSPENDED" | "DECEASED") {
-  const response = await backendJsonFetch(`/admin/users/${encodeURIComponent(userId)}/status`, {
-    method: "PATCH",
-    body: JSON.stringify({ status }),
-  });
-  return readBackend<{ success: boolean; userId: string; status: string }>(response, "Unable to update user status.");
-}
-
-export async function triggerPlatformUserPasswordReset(userId: string) {
-  const response = await backendJsonFetch(`/admin/users/${encodeURIComponent(userId)}/reset-password`, {
-    method: "POST",
-  });
-  return readBackend<{ success: boolean; message: string }>(response, "Unable to trigger password reset.");
-}
-
-export async function deletePlatformUserAccount(userId: string) {
-  const response = await backendJsonFetch(`/admin/users/${encodeURIComponent(userId)}`, {
-    method: "DELETE",
-  });
-  return readBackend<{ success: boolean; message: string }>(response, "Unable to delete user account.");
-}
-

@@ -214,8 +214,7 @@ export default function ForceResetPasswordClient() {
       if (payload?.data?.accessToken) {
         setAccessToken(payload.data.accessToken as string);
       }
-      const destination = (payload?.data?.nextPath as string) || "/dashboard";
-      window.location.assign(destination);
+      router.replace("/dashboard");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to update your password.");
     } finally {

@@ -37,7 +37,6 @@ const routeConfig: Record<
   "/dashboard/emergency/verification": { title: "Verification Desk", showHelp: true },
   // Admin & Super Admin routes
   "/dashboard/admin": { title: "Admin Console", showHelp: true },
-  "/dashboard/admin/users": { title: "Users & Nominees", showBack: "/dashboard/admin", showHelp: true },
   "/dashboard/admin/approvals": { title: "Final Approvals", showBack: "/dashboard/admin", showHelp: true },
   "/dashboard/releases": { title: "Release Console", showBack: "/dashboard/admin", showHelp: true },
   "/dashboard/admin/officers": { title: "Officers Registry", showBack: "/dashboard/admin", showHelp: true },

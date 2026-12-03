@@ -37,7 +37,6 @@ import {
   UserCheck,
   Users,
   X,
-  Edit2,
 } from "lucide-react";
 
 import { backendBinaryFetch, backendJsonFetch } from "@/lib/auth-state";
@@ -78,15 +77,6 @@ const CATEGORY_CONFIG: Record<string, { icon: React.ReactNode; color: string; bg
   "Legal Documents": { icon: <Gavel className="h-6 w-6" />, color: "#3B82F6", bg: "#DBEAFE" },
   "Other Documents": { icon: <Shield className="h-6 w-6" />, color: "#6B7280", bg: "#F3F4F6" },
 };
-
-export const DEFAULT_CATEGORY_LIST: DocumentCategory[] = [
-  { id: "c0000000-0000-0000-0000-000000000001", categoryName: "Identity Documents", description: "Passports, Aadhaar, National IDs, Driver Licenses, Voter Cards", isActive: true },
-  { id: "c0000000-0000-0000-0000-000000000002", categoryName: "Health Documents", description: "Medical Records, Prescriptions, Health Insurance, Hospital Reports", isActive: true },
-  { id: "c0000000-0000-0000-0000-000000000003", categoryName: "Financial Documents", description: "Bank Passbooks, Statements, Fixed Deposits, Demat, Tax Returns", isActive: true },
-  { id: "c0000000-0000-0000-0000-000000000004", categoryName: "Property Documents", description: "House Registry, Title Deeds, Sale Deeds, Rent Agreements, Land Records", isActive: true },
-  { id: "c0000000-0000-0000-0000-000000000005", categoryName: "Legal Documents", description: "Wills, Power of Attorney, Trust Deeds, Marriage Certificates, Affidavits", isActive: true },
-  { id: "c0000000-0000-0000-0000-000000000006", categoryName: "Other Documents", description: "Employment Contracts, Vehicle Registrations, Utility Bills, Miscellaneous", isActive: true },
-];
 
 const DEFAULT_CATEGORIES = [
   "Identity Documents",
@@ -201,32 +191,17 @@ function UploadModal({
   onClose: () => void;
   onSuccess: (newDoc?: DocumentItem) => void;
 }) {
-  const effectiveCategories = categories && categories.length > 0 ? categories : DEFAULT_CATEGORY_LIST;
   const [selectedVaultId, setSelectedVaultId] = useState(
     (initialVaultId && vaults.some((v) => v.id === initialVaultId) ? initialVaultId : vaults[0]?.id) ?? ""
   );
-  const [selectedCategoryId, setSelectedCategoryId] = useState(
-    effectiveCategories[0]?.id ?? ""
-  );
+  const [selectedCategoryId, setSelectedCategoryId] = useState(categories[0]?.id ?? "");
   const [documentTitle, setDocumentTitle] = useState("");
   const [documentDescription, setDocumentDescription] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!selectedCategoryId && effectiveCategories.length > 0) {
-      setSelectedCategoryId(effectiveCategories[0].id);
-    }
-  }, [effectiveCategories, selectedCategoryId]);
-
-  useEffect(() => {
-    if (!selectedVaultId && vaults.length > 0) {
-      setSelectedVaultId(vaults[0].id);
-    }
-  }, [vaults, selectedVaultId]);
-
-  const selectedCatObj = effectiveCategories.find((c) => c.id === selectedCategoryId) || effectiveCategories[0];
+  const selectedCatObj = categories.find((c) => c.id === selectedCategoryId);
   const selectedCategoryName = selectedCatObj?.categoryName ?? "Other Documents";
   const titleSuggestions = getCategorySuggestions(selectedCategoryName);
 
@@ -334,8 +309,8 @@ function UploadModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-3 sm:p-4">
-      <div className="w-full max-w-md rounded-3xl bg-white p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+      <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-bold text-[#0F172A]">Upload Document</h3>
           <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200">
@@ -358,7 +333,7 @@ function UploadModal({
             <select
               value={selectedVaultId}
               onChange={(e) => setSelectedVaultId(e.target.value)}
-              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[13px] font-medium text-[#0F172A] outline-none focus:border-[#163B8C]"
+              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[13px] outline-none focus:border-[#163B8C]"
             >
               {vaults.map((v) => <option key={v.id} value={v.id}>{v.vaultName}</option>)}
             </select>
@@ -368,9 +343,9 @@ function UploadModal({
             <select
               value={selectedCategoryId}
               onChange={(e) => setSelectedCategoryId(e.target.value)}
-              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[13px] font-medium text-[#0F172A] outline-none focus:border-[#163B8C]"
+              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[13px] outline-none focus:border-[#163B8C]"
             >
-              {effectiveCategories.map((c) => <option key={c.id} value={c.id}>{c.categoryName}</option>)}
+              {categories.map((c) => <option key={c.id} value={c.id}>{c.categoryName}</option>)}
             </select>
           </div>
           <div>
@@ -499,85 +474,6 @@ function CreateFolderModal({
           >
             <FolderPlus className="h-4 w-4" />
             {creating ? "Creating..." : "Create Folder"}
-          </button>
-        </form>
-      </div>
-    </div>
-  );
-}
-
-// Edit Vault Modal
-function EditVaultModal({
-  vault,
-  onClose,
-  onSuccess,
-}: {
-  vault: Vault;
-  onClose: () => void;
-  onSuccess: () => void;
-}) {
-  const [vaultName, setVaultName] = useState(vault.vaultName);
-  const [vaultDescription, setVaultDescription] = useState(vault.description || "");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault();
-    if (!vaultName.trim()) { setError("Vault name is required."); return; }
-    setSaving(true);
-    setError(null);
-    try {
-      const response = await backendJsonFetch(`/vaults/${vault.id}`, {
-        method: "PUT",
-        body: JSON.stringify({ vaultName, description: vaultDescription || null, status: vault.status }),
-      });
-      const json = await response.json();
-      if (!response.ok) throw new Error(json.message ?? "Failed to save vault.");
-      onSuccess();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save vault.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
-      <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl">
-        <div className="flex items-center justify-between mb-5">
-          <h3 className="text-lg font-bold text-[#0F172A]">Edit Vault Container</h3>
-          <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-        {error && <p className="mb-4 rounded-xl bg-red-50 px-3 py-2 text-[12px] font-medium text-red-600">{error}</p>}
-        <form onSubmit={handleSave} className="space-y-4">
-          <div>
-            <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Vault Name</label>
-            <input
-              value={vaultName}
-              onChange={(e) => setVaultName(e.target.value)}
-              placeholder="e.g. Personal Financial Folder"
-              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[13px] outline-none focus:border-[#163B8C]"
-            />
-          </div>
-          <div>
-            <label className="block text-[12px] font-semibold text-[#0F172A] mb-1.5">Description (optional)</label>
-            <textarea
-              value={vaultDescription}
-              onChange={(e) => setVaultDescription(e.target.value)}
-              rows={3}
-              placeholder="Describe this vault..."
-              className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-[13px] outline-none focus:border-[#163B8C] resize-none"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={saving}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#163B8C] py-2.5 text-[13px] font-semibold text-white transition hover:bg-[#0F2B6B] disabled:opacity-60"
-          >
-            <FolderLock className="h-4 w-4" />
-            {saving ? "Saving..." : "Save Changes"}
           </button>
         </form>
       </div>
@@ -1130,7 +1026,7 @@ function VaultDetailModal({
 export default function MyVaultRecordsPage() {
   const store = useRecordsStore();
   const [vaults, setVaults] = useState<Vault[]>([]);
-  const [categories, setCategories] = useState<DocumentCategory[]>(DEFAULT_CATEGORY_LIST);
+  const [categories, setCategories] = useState<DocumentCategory[]>([]);
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -1148,7 +1044,6 @@ export default function MyVaultRecordsPage() {
   const [sharingDoc, setSharingDoc] = useState<DocumentItem | null>(null);
   const [deletingDoc, setDeletingDoc] = useState<DocumentItem | null>(null);
   const [deletingVault, setDeletingVault] = useState<Vault | null>(null);
-  const [editingVault, setEditingVault] = useState<Vault | null>(null);
   const [uploadedDocSuccess, setUploadedDocSuccess] = useState<DocumentItem | null>(null);
   const [viewingVaultContainer, setViewingVaultContainer] = useState<Vault | null>(null);
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
@@ -1175,7 +1070,7 @@ export default function MyVaultRecordsPage() {
       const nextDocs = (documentJson.data?.documents ?? []) as DocumentItem[];
 
       setVaults(nextVaults);
-      setCategories(nextCategories.length > 0 ? nextCategories : DEFAULT_CATEGORY_LIST);
+      setCategories(nextCategories);
       setDocuments(nextDocs);
       setAccessRulesCount(rulesRes.rules?.length ?? 0);
       setNomineesCount(nomineesRes.nominees?.length ?? 0);
@@ -1496,25 +1391,16 @@ export default function MyVaultRecordsPage() {
                           {isSelected ? "Active Filter" : "Encrypted"}
                         </button>
                       </div>
-                      <div className="flex items-center gap-1.5 mb-0.5">
-                        <h4 className="text-[13px] font-bold text-[#0F172A] truncate">{v.vaultName}</h4>
-                        <button
-                          onClick={() => setEditingVault(v)}
-                          className="text-slate-400 hover:text-[#163B8C] transition-colors p-0.5"
-                          title="Edit Vault Name"
-                        >
-                          <Edit2 className="h-3 w-3" />
-                        </button>
-                      </div>
+                      <h4 className="text-[13px] font-bold text-[#0F172A] truncate">{v.vaultName}</h4>
                       <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">{v.description || "Secure container"}</p>
                       <p className="text-[10.5px] font-bold text-[#163B8C] mt-1.5">{vDocs.length} Documents Stored</p>
                     </div>
 
-                    {/* Particular Vault Quick Actions (View, Upload, Share, Delete) */}
-                    <div className="flex items-center justify-between gap-1 pt-3 mt-3 border-t border-slate-100">
+                    {/* Particular Vault Quick Actions (View, Upload, Share) */}
+                    <div className="grid grid-cols-3 gap-1.5 pt-3 mt-3 border-t border-slate-100">
                       <button
                         onClick={() => setViewingVaultContainer(v)}
-                        className="flex-1 rounded-xl bg-[#EEF4FF] py-1.5 text-[10.5px] font-bold text-[#163B8C] hover:bg-blue-100 transition flex items-center justify-center gap-1"
+                        className="rounded-xl bg-[#EEF4FF] py-1.5 text-[10.5px] font-bold text-[#163B8C] hover:bg-blue-100 transition flex items-center justify-center gap-1"
                         title="View Vault Documents"
                       >
                         <Eye className="h-3 w-3" />
@@ -1525,7 +1411,7 @@ export default function MyVaultRecordsPage() {
                           setSelectedVaultForUpload(v.id);
                           setShowUploadModal(true);
                         }}
-                        className="flex-1 rounded-xl border border-slate-200 bg-slate-50 py-1.5 text-[10.5px] font-bold text-slate-700 hover:bg-slate-100 transition flex items-center justify-center gap-1"
+                        className="rounded-xl border border-slate-200 bg-slate-50 py-1.5 text-[10.5px] font-bold text-slate-700 hover:bg-slate-100 transition flex items-center justify-center gap-1"
                         title="Upload File into Vault"
                       >
                         <UploadCloud className="h-3 w-3 text-[#163B8C]" />
@@ -1549,17 +1435,11 @@ export default function MyVaultRecordsPage() {
                             updatedAt: new Date().toISOString(),
                           });
                         }}
-                        className="rounded-xl border border-blue-200 bg-blue-50 p-1.5 text-[#163B8C] hover:bg-blue-100 transition flex items-center justify-center"
+                        className="rounded-xl border border-blue-200 bg-blue-50 py-1.5 text-[10.5px] font-bold text-[#163B8C] hover:bg-blue-100 transition flex items-center justify-center gap-1"
                         title="Share Vault Access"
                       >
-                        <Share2 className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        onClick={() => setDeletingVault(v)}
-                        className="rounded-xl border border-red-200 bg-red-50 p-1.5 text-red-600 hover:bg-red-100 transition flex items-center justify-center"
-                        title="Delete Vault Container"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Share2 className="h-3 w-3" />
+                        Share
                       </button>
                     </div>
                   </div>
@@ -1993,16 +1873,7 @@ export default function MyVaultRecordsPage() {
                           <ShieldCheck className="h-3 w-3" /> Encrypted
                         </span>
                       </div>
-                      <div className="flex items-center gap-2 mb-1 group">
-                        <h3 className="text-[15px] font-bold text-[#0F172A]">{v.vaultName}</h3>
-                        <button
-                          onClick={() => setEditingVault(v)}
-                          className="text-slate-400 hover:text-[#163B8C] opacity-0 group-hover:opacity-100 transition-opacity"
-                          title="Edit Vault Name"
-                        >
-                          <Edit2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
+                      <h3 className="text-[15px] font-bold text-[#0F172A] mb-1">{v.vaultName}</h3>
                       <p className="text-[12px] text-slate-500 line-clamp-1 mb-3">{v.description || "Secure continuity vault container"}</p>
                       <p className="text-[11px] font-bold text-[#163B8C] mb-4">{vDocsCount} Documents Stored</p>
                     </div>
@@ -2349,18 +2220,6 @@ export default function MyVaultRecordsPage() {
           }}
           onDeleteDoc={(doc) => {
             setDeletingDoc(doc);
-          }}
-        />
-      )}
-
-      {/* Edit Vault Modal */}
-      {editingVault && (
-        <EditVaultModal
-          vault={editingVault}
-          onClose={() => setEditingVault(null)}
-          onSuccess={() => {
-            setEditingVault(null);
-            void loadVaultData();
           }}
         />
       )}

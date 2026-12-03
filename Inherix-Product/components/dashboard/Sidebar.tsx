@@ -51,7 +51,6 @@ export default function Sidebar() {
         .map((section) => ({
           ...section,
           items: section.items.filter((menu) => {
-            if (role === "CUSTOMER") return true;
             if (!menu.requiredPermission) return true;
             return permissions?.includes(menu.requiredPermission) ?? false;
           }),

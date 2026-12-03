@@ -329,8 +329,7 @@ export default function ReleasedDocumentsPage() {
       setPreviewBlobObject(null);
 
       try {
-        const { buildBackendUrl } = await import("@/lib/backend-api");
-        const res = await fetch(buildBackendUrl(`/documents/${encodeURIComponent(item.documentId)}/base64`));
+        const res = await fetch(`http://localhost:8080/api/v1/documents/${encodeURIComponent(item.documentId)}/base64`);
         if (res.ok) {
           const json = await res.json();
           if (json?.data?.dataUrl) {

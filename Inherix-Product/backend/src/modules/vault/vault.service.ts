@@ -273,19 +273,7 @@ export function createVaultService(
     },
     async listDocumentCategories() {
       const categories = await store.listDocumentCategories();
-      const active = categories.filter((category) => category.isActive);
-      if (active.length > 0) {
-        return active;
-      }
-      // Fallback default categories
-      return [
-        { id: "c0000000-0000-0000-0000-000000000001", categoryName: "Identity Documents", description: "Passports, Aadhaar, National IDs, Driver Licenses, Voter Cards", isActive: true, createdAt: new Date().toISOString() },
-        { id: "c0000000-0000-0000-0000-000000000002", categoryName: "Health Documents", description: "Medical Records, Prescriptions, Health Insurance, Hospital Reports", isActive: true, createdAt: new Date().toISOString() },
-        { id: "c0000000-0000-0000-0000-000000000003", categoryName: "Financial Documents", description: "Bank Passbooks, Statements, Fixed Deposits, Demat, Tax Returns", isActive: true, createdAt: new Date().toISOString() },
-        { id: "c0000000-0000-0000-0000-000000000004", categoryName: "Property Documents", description: "House Registry, Title Deeds, Sale Deeds, Rent Agreements, Land Records", isActive: true, createdAt: new Date().toISOString() },
-        { id: "c0000000-0000-0000-0000-000000000005", categoryName: "Legal Documents", description: "Wills, Power of Attorney, Trust Deeds, Marriage Certificates, Affidavits", isActive: true, createdAt: new Date().toISOString() },
-        { id: "c0000000-0000-0000-0000-000000000006", categoryName: "Other Documents", description: "Employment Contracts, Vehicle Registrations, Utility Bills, Miscellaneous", isActive: true, createdAt: new Date().toISOString() },
-      ];
+      return categories.filter((category) => category.isActive);
     },
     async createVault(principal: VaultPrincipal, input: CreateVaultInput, context: AuthRequestContext) {
       const vault = await store.createVault(input);
@@ -386,26 +374,10 @@ export function createVaultService(
     ): Promise<DocumentUploadStart> {
       requireCustomerRole(principal);
       const vault = await ensureVaultOwnership(principal, input.vaultId);
-      let category = await store.findDocumentCategoryById(input.categoryId);
+      const category = await store.findDocumentCategoryById(input.categoryId);
 
-      if (!category) {
-        category = await store.findDocumentCategoryByName(input.categoryId);
-      }
-
-      if (!category) {
-        // Look up by category name or fallback to first available category
-        const allCategories = await store.listDocumentCategories();
-        category = allCategories.find((c) => c.id === input.categoryId || c.categoryName.toLowerCase() === input.categoryId.toLowerCase()) || allCategories[0] || null;
-      }
-
-      if (!category) {
-        category = {
-          id: "c0000000-0000-0000-0000-000000000006",
-          categoryName: "Other Documents",
-          description: "General Records",
-          isActive: true,
-          createdAt: new Date().toISOString(),
-        };
+      if (!category || !category.isActive) {
+        throw new HttpError(400, "VALIDATION_ERROR", "A valid document category is required.");
       }
 
       const documentId = randomUUID();

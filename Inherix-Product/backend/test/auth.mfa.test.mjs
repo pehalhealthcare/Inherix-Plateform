@@ -232,59 +232,6 @@ test("privileged users must complete the MFA challenge before the session is iss
   assert.equal(store.securityEvents.some((event) => event.eventType === "MFA_CHALLENGE_VERIFIED"), true);
 });
 
-test("development sign-in issues a session without an MFA challenge", async () => {
-  const passwordHash = await hashPassword("Inherix@123");
-  const user = {
-    id: "user-dev",
-    fullName: "Development User",
-    email: "dev@example.com",
-    mobile: "9999999999",
-    passwordHash,
-    role: "CUSTOMER",
-    status: "ACTIVE",
-    isEmailVerified: true,
-    isMobileVerified: true,
-    mfaEnabled: false,
-    lastLoginAt: null,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  };
-
-  const store = createMemoryAuthStore(user);
-  let challengeSent = false;
-  const emailService = {
-    async sendVerificationEmail() {},
-    async sendPasswordResetEmail() {},
-    async sendMfaChallengeEmail() {
-      challengeSent = true;
-    },
-    async sendNomineeInvitationEmail() {},
-  };
-
-  const auth = createAuthService(
-    { ...testEnv, NODE_ENV: "development" },
-    createLogger("silent"),
-    store,
-    emailService
-  );
-  const loginResponse = await auth.login(
-    { email: user.email, password: "Inherix@123" },
-    {
-      requestId: "req-dev",
-      ipAddress: "127.0.0.1",
-      userAgent: "test-agent",
-      browserInfo: "browser",
-      deviceInfo: "device",
-      locationInfo: "location",
-    }
-  );
-
-  assert.equal(loginResponse.statusCode, 200);
-  assert.equal(loginResponse.body.data.mfaRequired, undefined);
-  assert.equal(challengeSent, false);
-  assert.equal(store.sessions.length, 1);
-});
-
 test("verification officers must verify email before privileged sign-in and then receive MFA", async () => {
   const passwordHash = await hashPassword("Officer@123");
   const user = {
@@ -608,9 +555,8 @@ test("invited nominee registration keeps the account on the nominee path", async
     }
   );
 
-  assert.equal(loginResponse.statusCode, 202);
-  assert.equal(loginResponse.body.data.mfaRequired, true);
-  assert.equal(loginResponse.body.data.role, "NOMINEE");
+  assert.equal(loginResponse.statusCode, 200);
+  assert.equal(loginResponse.body.data.user.role, "NOMINEE");
   assert.equal(loginResponse.body.data.nextPath, "/dashboard/released-documents");
 });
 
@@ -658,9 +604,8 @@ test("invite-aware login keeps nominees on the invitation handoff path", async (
     }
   );
 
-  assert.equal(loginResponse.statusCode, 202);
-  assert.equal(loginResponse.body.data.mfaRequired, true);
-  assert.equal(loginResponse.body.data.role, "NOMINEE");
+  assert.equal(loginResponse.statusCode, 200);
+  assert.equal(loginResponse.body.data.user.role, "NOMINEE");
   assert.equal(
     loginResponse.body.data.nextPath,
     "/onboarding/accept-invitation?token=invite-token-123"
@@ -714,8 +659,7 @@ test("login rate limiting stays scoped to the matched account when multiple user
     }
   );
 
-  assert.equal(loginResponse.statusCode, 202);
-  assert.equal(loginResponse.body.data.mfaRequired, true);
+  assert.equal(loginResponse.statusCode, 200);
   assert.equal(rateLimitCalls.length, 1);
   assert.equal(rateLimitCalls[0][3], user.id);
 });

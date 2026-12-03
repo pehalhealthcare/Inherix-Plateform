@@ -121,12 +121,6 @@ export async function handleVaultRequest(
   const principal = await resolvePrincipal(request, requestContext, context, dependencies);
   const service = getVaultService(context, dependencies);
 
-  if (request.method === "GET" && routePath === "/document-categories") {
-    const categories = await service.listDocumentCategories();
-    writeJson(response, 200, buildSuccessResponse("Document categories retrieved.", { categories }, context.requestId));
-    return;
-  }
-
   const isDocumentContentView =
     request.method === "GET" &&
     routePath.startsWith("/documents/") &&
@@ -143,6 +137,12 @@ export async function handleVaultRequest(
     accessToken: "public",
     authenticatedBy: "access" as const,
   };
+
+  if (request.method === "GET" && routePath === "/document-categories") {
+    const categories = await service.listDocumentCategories();
+    writeJson(response, 200, buildSuccessResponse("Document categories retrieved.", { categories }, context.requestId));
+    return;
+  }
 
   if (request.method === "GET" && routePath === "/vaults") {
     const vaults = await service.listVaults(principal!);
